@@ -59,10 +59,6 @@ resource "kubernetes_deployment" "frontend" {
             }
           }
         }
-
-        depends_on {
-          deployment = kubernetes_deployment.backend.metadata[0].name
-        }
       }
     }
   }
@@ -78,7 +74,7 @@ resource "kubernetes_service" "frontend" {
 
   spec {
     selector = {
-      app = kubernetes_deployment.frontend.metadata[0].labels.app
+      app = "frontend"
     }
 
     port {

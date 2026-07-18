@@ -40,3 +40,10 @@ variable "mongo_uri" {
   default     = "mongodb://mongo:27017"
   sensitive   = true
 }
+
+variable "webhook_url" {
+  description = "Discord/Slack webhook URL for ETL failure alerts"
+  type        = string
+  default     = ""
+  sensitive   = true
+}

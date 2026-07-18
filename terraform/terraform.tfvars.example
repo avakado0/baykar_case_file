@@ -10,3 +10,6 @@ mongo_uri       = "mongodb://mongo:27017"
 backend_image = "mern-backend"
 frontend_image = "mern-client"
 etl_image = "etl-script"
+
+# Discord/Slack webhook for ETL failure alerts
+webhook_url = "https://discord.com/api/webhooks/..."

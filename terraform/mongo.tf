@@ -85,7 +85,7 @@ resource "kubernetes_service" "mongo" {
 
   spec {
     selector = {
-      app = kubernetes_deployment.mongo.metadata[0].labels.app
+      app = "mongo"
     }
 
     port {

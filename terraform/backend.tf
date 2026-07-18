@@ -73,10 +73,6 @@ resource "kubernetes_deployment" "backend" {
             }
           }
         }
-
-        depends_on {
-          deployment = kubernetes_deployment.mongo.metadata[0].name
-        }
       }
     }
   }
@@ -92,7 +88,7 @@ resource "kubernetes_service" "backend" {
 
   spec {
     selector = {
-      app = kubernetes_deployment.backend.metadata[0].labels.app
+      app = "backend"
     }
 
     port {

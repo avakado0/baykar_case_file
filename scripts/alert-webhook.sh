@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 
 # Alert webhook script for posting failure notifications to Discord/Slack
 # Usage: ./alert-webhook.sh <webhook_url> <job_name> <status> <logs>

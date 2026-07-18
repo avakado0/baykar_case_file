@@ -1,0 +1,28 @@
+NAME                            READY   STATUS    RESTARTS   AGE
+pod/backend-7d9b95c789-6mkb4    1/1     Running   0          14m
+pod/backend-7d9b95c789-m567v    1/1     Running   0          14m
+pod/frontend-7fbb486fdb-6zlzg   1/1     Running   0          14m
+pod/frontend-7fbb486fdb-bhx8w   1/1     Running   0          14m
+pod/mongo-5d5cb5bb8-dws7c       1/1     Running   0          15m
+
+NAME                 TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)     AGE
+service/backend      ClusterIP   10.110.1.136    <none>        5050/TCP    15m
+service/frontend     ClusterIP   10.103.14.14    <none>        3000/TCP    15m
+service/kubernetes   ClusterIP   10.96.0.1       <none>        443/TCP     34m
+service/mongo        ClusterIP   10.99.234.248   <none>        27017/TCP   15m
+
+NAME                       READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/backend    2/2     2            2           14m
+deployment.apps/frontend   2/2     2            2           14m
+deployment.apps/mongo      1/1     1            1           15m
+
+NAME                                  DESIRED   CURRENT   READY   AGE
+replicaset.apps/backend-7d9b95c789    2         2         2       14m
+replicaset.apps/frontend-7fbb486fdb   2         2         2       14m
+replicaset.apps/mongo-5d5cb5bb8       1         1         1       15m
+
+NAME                        SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/etl-cronjob   0 * * * *   <none>     False     0        4m26s           15m
+
+NAME                              STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/mongo-pvc   Bound    pvc-21c388da-7871-47b0-8b3f-ba878e973287   1Gi        RWO            standard       <unset>                 15m

@@ -34,6 +34,26 @@ ETL CronJob: Scheduled every hour (0 * * * *)
   └─ Alerts on failure via webhook (Discord/Slack)
 ```
 
+## Screenshots
+
+**Frontend — API Status page (served via nginx Ingress on minikube):**
+
+![Frontend](screenshots/frontend.png)
+
+**Record List — CRUD data rendered live from MongoDB:**
+
+![Record List](screenshots/record-list.png)
+
+**Create Record form:**
+
+![Create Record](screenshots/create-record.png)
+
+**Cluster state (`kubectl get all,pvc,cronjob`):**
+
+```
+$ cat screenshots/kubectl-state.txt
+```
+
 ## Acceptance Criteria (Brief)
 
 ✅ MERN App:
@@ -199,6 +219,12 @@ kubectl describe cronjob etl-cronjob
 **Problem**: MongoDB data lost if pod restarted.
 **Solution**: PersistentVolumeClaim mounts `/data/db` in Mongo container; data survives pod lifecycle.
 
+### Challenge 6: Wiring the ETL Failure Alert Into the Container
+**Problem**: `alert-webhook.sh` existed as a standalone script, but nothing in the ETL container actually called it on failure — the CronJob just ran `python ETL.py` directly.
+**Solution**: Added `python-project/entrypoint.sh` as the container's `CMD`: it runs `ETL.py`, captures stdout/stderr and exit code, and on non-zero exit calls `alert-webhook.sh` with the job name, status, and last ~1.5KB of logs. `WEBHOOK_URL` is injected via a Terraform variable into the CronJob's pod env. Also hit a shebang bug — `alert-webhook.sh` was `#!/bin/bash`, but the `python:3.11-alpine` base image has no bash, only `sh`; switched to `#!/bin/sh` since the script has no bashisms.
+
+**Verified end-to-end**: deliberately broke `ETL.py` (pointed it at a 404 endpoint with `raise_for_status()`), rebuilt the image, ran `kubectl create job --from=cronjob/etl-cronjob`, and confirmed the pod's traceback was captured and POSTed as a Discord-formatted embed to a test webhook (via [webhook.site](https://webhook.site)) — request landed with correct job name, timestamp, and log excerpt. As an unplanned bonus, the real hourly-scheduled CronJob run also fired during this window and triggered the same alert automatically, proving the path end-to-end without a manual trigger. Reverted `ETL.py` and rebuilt the image afterward to confirm the success path stays silent (no alert on exit 0).
+
 ## Monitoring & Logs
 
 ### View pod logs
@@ -276,20 +302,20 @@ backend_image = "us-central1-docker.pkg.dev/PROJECT/REPO/mern-backend:latest"
 
 ## Verification Checklist
 
-- [ ] `docker-compose up` → CRUD works, Mongo connected, frontend loads
-- [ ] `minikube start` → cluster ready
-- [ ] `minikube addons enable ingress` → ingress controller running
-- [ ] Images built: `docker images | grep -E "mern|etl"`
-- [ ] `terraform init` → provider initialized
-- [ ] `terraform plan` → no errors
-- [ ] `terraform apply` → resources created
-- [ ] `kubectl get all` → pods running, services created
-- [ ] Ingress IP reachable → `curl http://$(minikube ip)/`
-- [ ] CRUD works end-to-end via Ingress
-- [ ] CronJob scheduled → `kubectl get cronjob`
-- [ ] Manual CronJob trigger works → `kubectl create job --from=cronjob/etl-cronjob test-run`
-- [ ] Webhook alert fires on failure (configure webhook URL in CronJob command)
-- [ ] Smoke tests pass → `./scripts/smoke-test.sh`
+- [x] `docker-compose up` → CRUD works, Mongo connected, frontend loads
+- [x] `minikube start` → cluster ready
+- [x] `minikube addons enable ingress` → ingress controller running
+- [x] Images built: `docker images | grep -E "mern|etl"`
+- [x] `terraform init` → provider initialized
+- [x] `terraform plan` → no errors
+- [x] `terraform apply` → resources created
+- [x] `kubectl get all` → pods running, services created
+- [x] Ingress IP reachable → `curl http://$(minikube ip)/`
+- [x] CRUD works end-to-end via Ingress
+- [x] CronJob scheduled → `kubectl get cronjob`
+- [x] Manual CronJob trigger works → `kubectl create job --from=cronjob/etl-cronjob test-run`
+- [x] Webhook alert fires on failure (verified via webhook.site, see Challenge 6)
+- [x] Smoke tests pass → `./scripts/smoke-test.sh`
 
 ## Cleanup
 
@@ -332,6 +358,8 @@ minikube delete
 │
 ├── python-project/
 │   ├── ETL.py                      # GitHub API fetch
+│   ├── entrypoint.sh                # Runs ETL.py, POSTs alert-webhook.sh on non-zero exit
+│   ├── alert-webhook.sh            # Copy of scripts/alert-webhook.sh (Docker build context)
 │   ├── requirements.txt            # requests library
 │   └── Dockerfile                  # Python 3.11 alpine
 │
@@ -342,7 +370,7 @@ minikube delete
 │   ├── backend.tf                  # Express Deployment (2x replica)
 │   ├── frontend.tf                 # React Deployment (2x replica)
 │   ├── ingress.tf                  # nginx Ingress routing
-│   ├── etl-cronjob.tf             # ETL CronJob (hourly)
+│   ├── etl-cronjob.tf             # ETL CronJob (hourly) + WEBHOOK_URL env
 │   ├── secrets.tf                  # Kubernetes Secret
 │   ├── terraform.tfvars.example    # Template
 │   └── terraform.tfvars            # Local values (gitignored)
@@ -350,6 +378,8 @@ minikube delete
 ├── scripts/
 │   ├── alert-webhook.sh            # POST failure alerts to Discord/Slack
 │   └── smoke-test.sh               # Endpoint sanity checks + CronJob test
+│
+├── screenshots/                     # Deployment evidence (frontend, records, cluster state)
 │
 └── _plans/
     └── 01_local-k8s-implementation.md # Implementation strategy & decisions

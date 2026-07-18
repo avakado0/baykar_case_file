@@ -31,6 +31,11 @@ resource "kubernetes_cron_job_v1" "etl" {
               name               = "etl"
               image_pull_policy  = "Never"
 
+              env {
+                name  = "WEBHOOK_URL"
+                value = var.webhook_url
+              }
+
               resources {
                 requests = {
                   memory = "64Mi"
@@ -49,7 +54,7 @@ resource "kubernetes_cron_job_v1" "etl" {
       }
     }
 
-    success_history_limit = 3
-    failed_history_limit  = 3
+    successful_jobs_history_limit = 3
+    failed_jobs_history_limit     = 3
   }
 }
