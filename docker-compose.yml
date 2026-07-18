@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  mongo:
+    image: mongo:latest
+    container_name: mongo_container
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - mern_network
+    command: mongod --noauth
+
+  backend:
+    build:
+      context: ./mern-project/server
+      dockerfile: Dockerfile
+    container_name: backend_container
+    ports:
+      - "5050:5050"
+    environment:
+      ATLAS_URI: mongodb://mongo:27017
+    depends_on:
+      - mongo
+    networks:
+      - mern_network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./mern-project/client
+      dockerfile: Dockerfile
+    container_name: frontend_container
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - mern_network
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+
+networks:
+  mern_network:
+    driver: bridge
