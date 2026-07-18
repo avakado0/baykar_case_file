@@ -1,0 +1,70 @@
+name: Deploy to GKE
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag to deploy (git sha from a prior ci.yml run, or 'latest')"
+        required: true
+        default: latest
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform init
+        working-directory: terraform/k8s-gcp
+        run: terraform init
+
+      - name: Terraform apply
+        working-directory: terraform/k8s-gcp
+        run: |
+          terraform apply -auto-approve \
+            -var="gcp_project_id=${{ vars.GCP_PROJECT_ID }}" \
+            -var="gcp_region=${{ vars.GCP_REGION }}" \
+            -var="gke_cluster_name=${{ vars.GKE_CLUSTER_NAME }}" \
+            -var="gke_location=${{ vars.GCP_REGION }}" \
+            -var="artifact_registry_repo_url=${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.ARTIFACT_REGISTRY_REPO }}" \
+            -var="image_tag=${{ inputs.image_tag }}"
+
+      - name: Get cluster credentials
+        run: gcloud container clusters get-credentials ${{ vars.GKE_CLUSTER_NAME }} --region ${{ vars.GCP_REGION }} --project ${{ vars.GCP_PROJECT_ID }}
+
+      - name: Wait for Ingress external IP
+        id: ingress-ip
+        run: |
+          for i in $(seq 1 30); do
+            IP=$(kubectl get ingress main -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
+            if [ -n "$IP" ]; then
+              echo "ip=$IP" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Waiting for GCE Ingress to get an external IP... ($i/30)"
+            sleep 20
+          done
+          echo "Timed out waiting for Ingress external IP"
+          exit 1
+
+      - name: Run smoke tests
+        run: scripts/smoke-test.sh "${{ steps.ingress-ip.outputs.ip }}"

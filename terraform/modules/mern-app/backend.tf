@@ -5,7 +5,7 @@ resource "kubernetes_deployment" "backend" {
   }
 
   spec {
-    replicas = 2
+    replicas = var.backend_replicas
 
     selector {
       match_labels = {
@@ -22,23 +22,28 @@ resource "kubernetes_deployment" "backend" {
 
       spec {
         container {
-          image              = var.backend_image
-          name               = "backend"
-          image_pull_policy  = "Never"
+          image             = var.backend_image
+          name              = "backend"
+          image_pull_policy = var.image_pull_policy
 
           port {
             container_port = 5050
           }
 
           env {
-            name  = "ATLAS_URI"
-            value = var.mongo_uri
+            name = "ATLAS_URI"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret.app.metadata[0].name
+                key  = "ATLAS_URI"
+              }
+            }
           }
 
           startup_probe {
             http_get {
-              path   = "/healthcheck"
-              port   = 5050
+              path = "/healthcheck"
+              port = 5050
             }
             failure_threshold = 30
             period_seconds    = 10
@@ -46,8 +51,8 @@ resource "kubernetes_deployment" "backend" {
 
           liveness_probe {
             http_get {
-              path   = "/healthcheck"
-              port   = 5050
+              path = "/healthcheck"
+              port = 5050
             }
             initial_delay_seconds = 30
             period_seconds        = 10
@@ -55,8 +60,8 @@ resource "kubernetes_deployment" "backend" {
 
           readiness_probe {
             http_get {
-              path   = "/healthcheck"
-              port   = 5050
+              path = "/healthcheck"
+              port = 5050
             }
             initial_delay_seconds = 10
             period_seconds        = 5
@@ -76,8 +81,6 @@ resource "kubernetes_deployment" "backend" {
       }
     }
   }
-
-  depends_on = [kubernetes_deployment.mongo]
 }
 
 resource "kubernetes_service" "backend" {

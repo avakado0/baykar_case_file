@@ -5,7 +5,7 @@ resource "kubernetes_ingress_v1" "main" {
   }
 
   spec {
-    ingress_class_name = "nginx"
+    ingress_class_name = var.ingress_class_name
 
     rule {
       http {

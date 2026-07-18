@@ -1,0 +1,17 @@
+# GCP project (must already exist)
+gcp_project_id = "your-gcp-project-id"
+gcp_region     = "europe-west1"
+
+# owner/repo, used to scope the WIF trust condition to this repo only
+github_repo = "your-github-username/baykar_case_file"
+
+# MongoDB Atlas (org must already exist)
+atlas_org_id       = "your-atlas-org-id"
+atlas_public_key   = "your-atlas-public-key"
+atlas_private_key  = "your-atlas-private-key"
+atlas_project_name = "baykar-case-phase2"
+atlas_db_username  = "mern-backend"
+atlas_db_password  = "change-me"
+
+# Same Discord/Slack webhook used in Phase 1, now stored in Secret Manager instead of tfvars
+webhook_url = "https://discord.com/api/webhooks/..."

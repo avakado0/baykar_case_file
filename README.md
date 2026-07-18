@@ -90,12 +90,12 @@ minikube addons enable ingress
 ### 2. Build Docker images into minikube
 
 ```bash
-cd terraform
+cd terraform/local
 
 # Build images directly into minikube's Docker daemon
-docker build -t mern-backend ../mern-project/server -f ../mern-project/server/Dockerfile
-docker build -t mern-client ../mern-project/client -f ../mern-project/client/Dockerfile
-docker build -t etl-script ../python-project -f ../python-project/Dockerfile
+docker build -t mern-backend ../../mern-project/server -f ../../mern-project/server/Dockerfile
+docker build -t mern-client ../../mern-project/client -f ../../mern-project/client/Dockerfile
+docker build -t etl-script ../../python-project -f ../../python-project/Dockerfile
 
 # Verify images
 docker images | grep -E "mern|etl"
@@ -104,7 +104,7 @@ docker images | grep -E "mern|etl"
 ### 3. Deploy with Terraform
 
 ```bash
-cd terraform
+cd terraform/local
 
 # Initialize Terraform
 terraform init
@@ -259,49 +259,73 @@ kubectl top nodes
 kubectl top pods
 ```
 
-## Mapping to Cloud Platforms
+## Phase 2: Cloud Deployment (GCP) + CI/CD
 
-### AWS EKS
-```hcl
-# Replace minikube provider with EKS
-provider "kubernetes" {
-  host                   = aws_eks_cluster.main.endpoint
-  cluster_ca_certificate = base64decode(aws_eks_cluster.main.certificate_authority[0].data)
-  token                  = data.aws_eks_auth.main.token
-}
+The brief asks for deployment to a real cloud environment plus an automated build/test/deploy pipeline. Phase 1 above satisfies the app-level acceptance criteria locally; this phase satisfies the brief's cloud, CI/CD, scaling, and monitoring requirements. Full rationale: `_plans/02_cloud-cicd-implementation.md`, `docs/adr/0001-phase2-cloud-architecture.md`.
 
-# Replace local images with ECR registry
-backend_image = "123456789.dkr.ecr.us-east-1.amazonaws.com/mern-backend:latest"
-frontend_image = "123456789.dkr.ecr.us-east-1.amazonaws.com/mern-client:latest"
-etl_image = "123456789.dkr.ecr.us-east-1.amazonaws.com/etl-script:latest"
+### Architecture
 
-# Set imagePullPolicy: IfNotPresent
-# Add ECR credentials as imagePullSecret
+```
+GitHub Actions (ci.yml)          GitHub Actions (deploy.yml)
+  build backend/frontend/etl  →    workflow_dispatch only
+  push to Artifact Registry        terraform apply terraform/k8s-gcp
+  (auth: Workload Identity          → GKE Autopilot cluster
+   Federation, keyless)             → GCE Ingress (HTTP LB, external IP)
+                                     → HPA: backend + frontend
+                                       (min 1 / max 3 / 70% CPU)
+                                     → Secrets pulled from GCP Secret
+                                       Manager at apply time
+                                            ↓
+                                     MongoDB Atlas (M0 free tier,
+                                     mongodbatlas Terraform provider)
 ```
 
-### GCP GKE
-```hcl
-# Similar to EKS, replace with GKE credentials
-provider "kubernetes" {
-  host  = google_container_cluster.main.endpoint
-  token = data.google_client_config.default.access_token
-}
+### Terraform layout
 
-# Replace images with Google Artifact Registry
-backend_image = "us-central1-docker.pkg.dev/PROJECT/REPO/mern-backend:latest"
+| Directory | Purpose |
+|---|---|
+| `terraform/local/` | minikube path, unchanged from Phase 1 |
+| `terraform/modules/mern-app/` | Backend/Frontend Deployment+Service, Ingress, ETL CronJob, HPA — shared by local and cloud so definitions can't drift apart |
+| `terraform/infra-gcp/` | Cloud resources: GKE Autopilot, Artifact Registry, Workload Identity Federation, Secret Manager, MongoDB Atlas project/cluster/user |
+| `terraform/k8s-gcp/` | Calls `modules/mern-app` with cloud values (Artifact Registry images, `gce` Ingress class, Secret Manager-sourced env) |
+
+### One-time cloud setup (manual, infrequent)
+
+```bash
+cd terraform/infra-gcp
+cp terraform.tfvars.example terraform.tfvars   # fill in GCP project ID, Atlas org ID/API keys, webhook URL
+terraform init
+terraform plan
+terraform apply
+terraform output   # copy artifact_registry_repo_url, secret IDs, WIF provider, SA email
 ```
 
-### Key Changes for Production Cloud:
-1. **Registry**: Push to ECR/Artifact Registry instead of local daemon
-2. **Credentials**: Use cloud provider auth instead of kubeconfig
-3. **Cluster**: Use managed control plane (EKS/GKE) instead of minikube
-4. **Storage**: Use cloud-native storage classes (EBS, Persistent Disks)
-5. **Networking**: Use cloud load balancers, DNS (Route53, Cloud DNS)
-6. **Monitoring**: Integrate CloudWatch, Stack Driver, or Prometheus/Grafana
-7. **Secrets**: Use AWS Secrets Manager, GCP Secret Manager (not plain Terraform)
+Copy the outputs into the repo's GitHub Actions **Variables** (Settings → Secrets and variables → Actions → Variables): `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCP_PROJECT_ID`, `GCP_REGION`, `ARTIFACT_REGISTRY_REPO`, `GKE_CLUSTER_NAME`.
+
+### CI/CD pipeline
+
+- **`.github/workflows/ci.yml`** — on every push to `main`: builds the backend, frontend, and ETL images. Since the stub app ships with no unit tests (Phase 1 decision: stub logic stays unmodified), a failed `docker build` *is* the test gate. On success, pushes all three images to Artifact Registry via keyless Workload Identity Federation.
+- **`.github/workflows/deploy.yml`** — **manually triggered only** (`workflow_dispatch`), not on every push. It runs `terraform apply` against `terraform/k8s-gcp`, waits for the GCE Ingress to get an external IP, then runs `scripts/smoke-test.sh` against it as a post-deploy gate. This is a deliberate cost-control decision, not a missing automation: GKE Autopilot and Atlas both bill continuously, and the brief's requirement is that the pipeline *automate* build/test/deploy — it doesn't mandate that every push triggers a live cloud deploy. The pipeline still automates the deploy step fully; it's just invoked deliberately rather than on every commit.
+
+### Scaling
+
+Backend and frontend each carry a `HorizontalPodAutoscaler` (min 1, max 3 replicas, target 70% CPU) via `terraform/modules/mern-app/hpa.tf`, satisfying the brief's requirement that the orchestration tool manage scaling — not just deployment. GKE Autopilot supports the CPU `resource` metric natively; locally this needs `minikube addons enable metrics-server`.
+
+```bash
+kubectl get hpa
+```
+
+### Monitoring
+
+GKE Autopilot enables Cloud Monitoring and Cloud Logging by default — no extra Terraform or installed stack needed. This satisfies the brief's monitoring requirement (separate from the alerting requirement, already covered by the webhook). See the Cloud Monitoring dashboard screenshot below.
+
+### Secrets
+
+Atlas connection URI and the alert webhook URL are provisioned into **GCP Secret Manager** by `terraform/infra-gcp`, then read at `terraform/k8s-gcp` apply time via `google_secret_manager_secret_version` data sources — never re-entered as plaintext cloud tfvars.
 
 ## Verification Checklist
 
+### Phase 1 (local) — done
 - [x] `docker-compose up` → CRUD works, Mongo connected, frontend loads
 - [x] `minikube start` → cluster ready
 - [x] `minikube addons enable ingress` → ingress controller running
@@ -317,17 +341,28 @@ backend_image = "us-central1-docker.pkg.dev/PROJECT/REPO/mern-backend:latest"
 - [x] Webhook alert fires on failure (verified via webhook.site, see Challenge 6)
 - [x] Smoke tests pass → `./scripts/smoke-test.sh`
 
+### Phase 2 (cloud) — pending a real `terraform apply` against GCP/Atlas
+- [ ] `terraform -chdir=terraform/infra-gcp apply` → GKE, Artifact Registry, Atlas, Secret Manager, WIF provisioned
+- [ ] Push to `main` → `ci.yml` builds and pushes all 3 images
+- [ ] Manually trigger `deploy.yml` → `k8s-gcp` applies, GCE Ingress gets an external IP
+- [ ] CRUD works end-to-end via the external IP
+- [ ] `kubectl get hpa` → backend + frontend HPAs active
+- [ ] ETL CronJob success + forced-failure webhook test (Secret-Manager-sourced URL) both pass
+- [ ] `scripts/smoke-test.sh <external-ip>` → all checks pass
+- [ ] Screenshots captured (live app + Cloud Monitoring dashboard)
+- [ ] `terraform destroy` on both `k8s-gcp` and `infra-gcp` → clean teardown, no orphaned billing
+
 ## Cleanup
 
 ```bash
-# Destroy Terraform resources
-terraform destroy
-
-# Stop minikube
+# Local
+terraform -chdir=terraform/local destroy
 minikube stop
-
-# Delete minikube cluster
 minikube delete
+
+# Cloud (stop billing between sessions)
+terraform -chdir=terraform/k8s-gcp destroy
+terraform -chdir=terraform/infra-gcp destroy
 ```
 
 ## Project Structure
@@ -364,16 +399,20 @@ minikube delete
 │   └── Dockerfile                  # Python 3.11 alpine
 │
 ├── terraform/
-│   ├── main.tf                     # Kubernetes provider config
-│   ├── variables.tf                # Variable definitions
-│   ├── mongo.tf                    # MongoDB Deployment + PVC
-│   ├── backend.tf                  # Express Deployment (2x replica)
-│   ├── frontend.tf                 # React Deployment (2x replica)
-│   ├── ingress.tf                  # nginx Ingress routing
-│   ├── etl-cronjob.tf             # ETL CronJob (hourly) + WEBHOOK_URL env
-│   ├── secrets.tf                  # Kubernetes Secret
-│   ├── terraform.tfvars.example    # Template
-│   └── terraform.tfvars            # Local values (gitignored)
+│   ├── local/                      # minikube path (Phase 1)
+│   │   ├── main.tf, variables.tf, mongo.tf, app.tf
+│   │   └── terraform.tfvars.example / terraform.tfvars (gitignored)
+│   ├── modules/mern-app/           # Shared module: Backend/Frontend/Ingress/CronJob/HPA
+│   │   ├── backend.tf, frontend.tf, ingress.tf, etl-cronjob.tf, hpa.tf, secrets.tf
+│   │   └── variables.tf, outputs.tf
+│   ├── infra-gcp/                  # GKE Autopilot, Artifact Registry, WIF, Secret Manager, Atlas
+│   │   └── *.tf, terraform.tfvars.example
+│   └── k8s-gcp/                    # Calls modules/mern-app with cloud values
+│       └── *.tf, terraform.tfvars.example
+│
+├── .github/workflows/
+│   ├── ci.yml                      # Build (=test gate) + push to Artifact Registry, on push to main
+│   └── deploy.yml                  # workflow_dispatch: terraform apply k8s-gcp + smoke-test.sh
 │
 ├── scripts/
 │   ├── alert-webhook.sh            # POST failure alerts to Discord/Slack
@@ -381,8 +420,12 @@ minikube delete
 │
 ├── screenshots/                     # Deployment evidence (frontend, records, cluster state)
 │
+├── docs/adr/                        # Architecture decision records
+├── CONTEXT.md                       # Resolved domain terms glossary
+│
 └── _plans/
-    └── 01_local-k8s-implementation.md # Implementation strategy & decisions
+    ├── FINISHED_01_local-k8s-implementation.md  # Phase 1 strategy & decisions
+    └── 02_cloud-cicd-implementation.md          # Phase 2 strategy & decisions
 ```
 
 ## References

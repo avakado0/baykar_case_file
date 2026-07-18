@@ -5,7 +5,7 @@ resource "kubernetes_deployment" "frontend" {
   }
 
   spec {
-    replicas = 2
+    replicas = var.frontend_replicas
 
     selector {
       match_labels = {
@@ -22,9 +22,9 @@ resource "kubernetes_deployment" "frontend" {
 
       spec {
         container {
-          image              = var.frontend_image
-          name               = "frontend"
-          image_pull_policy  = "Never"
+          image             = var.frontend_image
+          name              = "frontend"
+          image_pull_policy = var.image_pull_policy
 
           port {
             container_port = 3000
@@ -32,8 +32,8 @@ resource "kubernetes_deployment" "frontend" {
 
           liveness_probe {
             http_get {
-              path   = "/"
-              port   = 3000
+              path = "/"
+              port = 3000
             }
             initial_delay_seconds = 30
             period_seconds        = 10
@@ -41,8 +41,8 @@ resource "kubernetes_deployment" "frontend" {
 
           readiness_probe {
             http_get {
-              path   = "/"
-              port   = 3000
+              path = "/"
+              port = 3000
             }
             initial_delay_seconds = 10
             period_seconds        = 5

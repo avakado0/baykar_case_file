@@ -12,7 +12,7 @@ resource "kubernetes_cron_job_v1" "etl" {
   }
 
   spec {
-    schedule = "0 * * * *"
+    schedule = var.etl_schedule
 
     job_template {
       metadata {}
@@ -27,13 +27,18 @@ resource "kubernetes_cron_job_v1" "etl" {
             service_account_name = kubernetes_service_account.etl.metadata[0].name
 
             container {
-              image              = var.etl_image
-              name               = "etl"
-              image_pull_policy  = "Never"
+              image             = var.etl_image
+              name              = "etl"
+              image_pull_policy = var.image_pull_policy
 
               env {
-                name  = "WEBHOOK_URL"
-                value = var.webhook_url
+                name = "WEBHOOK_URL"
+                value_from {
+                  secret_key_ref {
+                    name = kubernetes_secret.app.metadata[0].name
+                    key  = "WEBHOOK_URL"
+                  }
+                }
               }
 
               resources {

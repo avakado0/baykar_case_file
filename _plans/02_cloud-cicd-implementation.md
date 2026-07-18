@@ -9,7 +9,7 @@ The actual case brief (`_brief/Case Tanıtım Metni_Tr.txt`) asks for more than 
 1. **Cloud deployment** — brief: *"seçtiğiniz bir bulut ortamına (örneğin AWS, HWC, GCP) dağıtmaktır"* (deploy to a cloud environment of your choice). Currently minikube-only.
 2. **CI/CD pipeline** — brief: *"İşlem hattı, uygulamanın oluşturulmasını, test edilmesini ve dağıtımını otomatikleştirmelidir"* (the pipeline should automate build, test, and deployment). Currently nonexistent.
 
-This is not a real submission (deadline passed; portfolio/practice exercise per `_plans/01_...md` context), so scope is driven by "actually build the skill" rather than a deadline. Grilling session below resolved the architecture; this plan captures those decisions before execution.
+This is a live, time-boxed submission (18 hours remaining as of the grilling session) — cost-conscious choices below (Autopilot, manual deploy gate) still hold, but scope should stay lean enough to finish and verify within the window. Grilling session below resolved the architecture; this plan captures those decisions before execution.
 
 ## Decisions Locked (this grilling session)
 

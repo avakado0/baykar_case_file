@@ -1,0 +1,7 @@
+gcp_project_id = "your-gcp-project-id"
+gcp_region     = "europe-west1"
+
+# Copy these two from: terraform -chdir=../infra-gcp output
+artifact_registry_repo_url = "europe-west1-docker.pkg.dev/your-gcp-project-id/baykar-case"
+
+image_tag = "latest"
