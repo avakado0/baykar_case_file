@@ -1,0 +1,12 @@
+# Kubernetes namespace
+namespace = "default"
+
+# MongoDB configuration
+mongo_image     = "mongo:latest"
+mongo_db_name   = "sample_training"
+mongo_uri       = "mongodb://mongo:27017"
+
+# Docker image names (built into minikube's Docker daemon)
+backend_image = "mern-backend"
+frontend_image = "mern-client"
+etl_image = "etl-script"
