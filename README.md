@@ -303,6 +303,18 @@ kubectl top pods
 
 Brief, gerçek bir bulut ortamına dağıtım ile otomatik bir build/test/deploy boru hattı istiyor. Yukarıdaki Faz 1, uygulama seviyesindeki kabul kriterlerini yerelde karşılıyor; bu faz brief'in bulut, CI/CD, ölçekleme ve izleme gereksinimlerini karşılıyor. Tam gerekçe: `_plans/02_cloud-cicd-implementation.md`, `docs/adr/0001-phase2-cloud-architecture.md`, `docs/adr/0002-self-hosted-mongo-on-gke.md`.
 
+### 🔴 Canlı Demo
+
+Bu değerlendirme penceresi boyunca aşağıdaki adresler gerçek GKE Autopilot kümesinde canlı ve erişilebilir olacak (inceleme tamamlandıktan sonra maliyeti durdurmak için `terraform destroy` ile kapatılacak):
+
+- **Frontend**: http://34.53.254.50:3000
+- **Backend API / Health check**: http://207.175.21.137:5050/healthcheck
+
+```bash
+curl http://207.175.21.137:5050/healthcheck
+curl http://207.175.21.137:5050/record
+```
+
 ### Mimari
 
 ```
