@@ -1,6 +1,11 @@
-# Baykar DevOps Case: Yerel K8s Dağıtımı
+# Baykar DevOps Case: K8s Dağıtımı (Yerel + Bulut)
 
-MERN CRUD uygulaması ve Python ETL scriptinin, Terraform kullanılarak yerel bir Kubernetes kümesine (minikube) production tarzı dağıtımı.
+MERN CRUD uygulaması ve Python ETL scriptinin, Terraform kullanılarak Kubernetes'e production tarzı dağıtımı. Proje iki fazda ilerledi:
+
+- **Faz 1 (yerel)** — minikube üzerinde tam uçtan uca dağıtım: Dockerize edilmiş MERN app + Python ETL, Terraform ile provizyonlanan K8s kaynakları, nginx Ingress, webhook uyarılı saatlik ETL CronJob. Stub'ın kendi acceptance kriterlerini karşılıyor. Detay: `_plans/FINISHED_01_local-k8s-implementation.md`.
+- **Faz 2 (bulut)** — Faz 1'in üzerine gerçek bulut ortamı (GCP/GKE Autopilot) + otomatik CI/CD (GitHub Actions) + self-hosted MongoDB + GCP Secret Manager eklendi. Brief'in asıl gerektirdiği bulut dağıtımı ve CI/CD boru hattı gereksinimlerini karşılıyor (Faz 1 tek başına stub'ın kendi kriterlerini karşılıyordu, ama gerçek case brief'i daha fazlasını istiyor). Detay: `_plans/02_cloud-cicd-implementation.md`.
+
+Aşağıdaki mimari, dağıtım adımları ve doğrulama checklist'i her iki fazı da kapsıyor; ilerleyen bölümler hangi fazın parçası olduğunu belirtiyor.
 
 ## Mimari Genel Bakış
 
