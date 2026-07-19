@@ -13,7 +13,7 @@ The minikube-targeted Terraform root config: self-hosted Mongo, `imagePullPolicy
 _Avoid_: "the original terraform folder"
 
 **cloud path**:
-The GCP-targeted Terraform roots (`infra-gcp` + `k8s-gcp`) plus the GitHub Actions workflows that drive them. Uses Atlas instead of self-hosted Mongo.
+The GCP-targeted Terraform roots (`infra-gcp` + `k8s-gcp`) plus the GitHub Actions workflows that drive them. Mongo is self-hosted on GKE (see [[0002-self-hosted-mongo-on-gke]]) — Atlas was tried first and abandoned after a stuck billing block.
 _Avoid_: "the GKE stuff"
 
 **`modules/mern-app`**:
@@ -21,7 +21,7 @@ The shared Terraform module defining Backend/Frontend Deployment+Service, Ingres
 _Avoid_: "the terraform module" (there's only one, but be precise anyway)
 
 **`infra-gcp`**:
-Terraform root that provisions cloud infrastructure that rarely changes: GKE Autopilot cluster, Artifact Registry, Workload Identity Federation, GCP Secret Manager secrets, MongoDB Atlas project/cluster/user. Applied manually, infrequently.
+Terraform root that provisions cloud infrastructure that rarely changes: GKE Autopilot cluster, Artifact Registry, Workload Identity Federation, GCP Secret Manager secret (webhook URL). Applied manually, infrequently.
 _Avoid_: "the GCP terraform"
 
 **`k8s-gcp`**:
@@ -41,7 +41,7 @@ _Avoid_: using "CI/CD trigger" for both — they're different events on purpose
 ## Example dialogue
 
 > **Dev:** "Should `deploy.yml` run on every push, like `ci.yml` does?"
-> **Domain expert:** "No — the **build trigger** is automatic, the **deploy trigger** is manual. GKE and Atlas both bill continuously; we don't want a cloud deploy on every commit."
+> **Domain expert:** "No — the **build trigger** is automatic, the **deploy trigger** is manual. GKE bills continuously; we don't want a cloud deploy on every commit."
 
 ## Flagged ambiguities
 

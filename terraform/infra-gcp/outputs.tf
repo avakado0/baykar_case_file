@@ -27,10 +27,6 @@ output "github_actions_service_account_email" {
   value = google_service_account.github_actions.email
 }
 
-output "atlas_uri_secret_id" {
-  value = google_secret_manager_secret.atlas_uri.secret_id
-}
-
 output "webhook_url_secret_id" {
   value = google_secret_manager_secret.webhook_url.secret_id
 }

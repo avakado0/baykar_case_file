@@ -25,12 +25,6 @@ variable "artifact_registry_repo_url" {
   type        = string
 }
 
-variable "atlas_uri_secret_id" {
-  description = "Copy from `terraform -chdir=../infra-gcp output atlas_uri_secret_id` (default matches infra-gcp's fixed secret_id)"
-  type        = string
-  default     = "mern-atlas-uri"
-}
-
 variable "webhook_url_secret_id" {
   description = "Copy from `terraform -chdir=../infra-gcp output webhook_url_secret_id` (default matches infra-gcp's fixed secret_id)"
   type        = string

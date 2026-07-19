@@ -11,8 +11,10 @@ module "mern_app" {
   etl_image          = "${local.registry}/etl-script:${var.image_tag}"
   image_pull_policy  = "IfNotPresent"
   ingress_class_name = "gce"
-  mongo_uri          = data.google_secret_manager_secret_version.atlas_uri.secret_data
+  mongo_uri          = "mongodb://mongo:27017"
   webhook_url        = data.google_secret_manager_secret_version.webhook_url.secret_data
 
   hpa_enabled = true
+
+  depends_on = [kubernetes_deployment.mongo]
 }

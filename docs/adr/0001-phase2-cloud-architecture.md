@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0002 (Atlas decision only; GKE Autopilot / WIF / manual deploy gate decisions below still stand)
 ---
 
 # Phase 2 cloud architecture: GKE Autopilot, Atlas, keyless CI auth, no shared Terraform state

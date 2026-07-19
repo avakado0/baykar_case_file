@@ -261,7 +261,7 @@ kubectl top pods
 
 ## Phase 2: Cloud Deployment (GCP) + CI/CD
 
-The brief asks for deployment to a real cloud environment plus an automated build/test/deploy pipeline. Phase 1 above satisfies the app-level acceptance criteria locally; this phase satisfies the brief's cloud, CI/CD, scaling, and monitoring requirements. Full rationale: `_plans/02_cloud-cicd-implementation.md`, `docs/adr/0001-phase2-cloud-architecture.md`.
+The brief asks for deployment to a real cloud environment plus an automated build/test/deploy pipeline. Phase 1 above satisfies the app-level acceptance criteria locally; this phase satisfies the brief's cloud, CI/CD, scaling, and monitoring requirements. Full rationale: `_plans/02_cloud-cicd-implementation.md`, `docs/adr/0001-phase2-cloud-architecture.md`, `docs/adr/0002-self-hosted-mongo-on-gke.md`.
 
 ### Architecture
 
@@ -273,11 +273,12 @@ GitHub Actions (ci.yml)          GitHub Actions (deploy.yml)
    Federation, keyless)             → GCE Ingress (HTTP LB, external IP)
                                      → HPA: backend + frontend
                                        (min 1 / max 3 / 70% CPU)
-                                     → Secrets pulled from GCP Secret
-                                       Manager at apply time
+                                     → Webhook secret pulled from GCP
+                                       Secret Manager at apply time
                                             ↓
-                                     MongoDB Atlas (M0 free tier,
-                                     mongodbatlas Terraform provider)
+                                     MongoDB (self-hosted Deployment
+                                     + PVC inside the GKE cluster —
+                                     Atlas was tried first, see ADR-0002)
 ```
 
 ### Terraform layout
@@ -286,14 +287,14 @@ GitHub Actions (ci.yml)          GitHub Actions (deploy.yml)
 |---|---|
 | `terraform/local/` | minikube path, unchanged from Phase 1 |
 | `terraform/modules/mern-app/` | Backend/Frontend Deployment+Service, Ingress, ETL CronJob, HPA — shared by local and cloud so definitions can't drift apart |
-| `terraform/infra-gcp/` | Cloud resources: GKE Autopilot, Artifact Registry, Workload Identity Federation, Secret Manager, MongoDB Atlas project/cluster/user |
-| `terraform/k8s-gcp/` | Calls `modules/mern-app` with cloud values (Artifact Registry images, `gce` Ingress class, Secret Manager-sourced env) |
+| `terraform/infra-gcp/` | Cloud resources: GKE Autopilot, Artifact Registry, Workload Identity Federation, Secret Manager (webhook URL) |
+| `terraform/k8s-gcp/` | Calls `modules/mern-app` with cloud values (Artifact Registry images, `gce` Ingress class, Secret Manager-sourced webhook env) + self-hosted `mongo.tf` |
 
 ### One-time cloud setup (manual, infrequent)
 
 ```bash
 cd terraform/infra-gcp
-cp terraform.tfvars.example terraform.tfvars   # fill in GCP project ID, Atlas org ID/API keys, webhook URL
+cp terraform.tfvars.example terraform.tfvars   # fill in GCP project ID, github_repo, webhook URL
 terraform init
 terraform plan
 terraform apply
@@ -305,7 +306,7 @@ Copy the outputs into the repo's GitHub Actions **Variables** (Settings → Secr
 ### CI/CD pipeline
 
 - **`.github/workflows/ci.yml`** — on every push to `main`: builds the backend, frontend, and ETL images. Since the stub app ships with no unit tests (Phase 1 decision: stub logic stays unmodified), a failed `docker build` *is* the test gate. On success, pushes all three images to Artifact Registry via keyless Workload Identity Federation.
-- **`.github/workflows/deploy.yml`** — **manually triggered only** (`workflow_dispatch`), not on every push. It runs `terraform apply` against `terraform/k8s-gcp`, waits for the GCE Ingress to get an external IP, then runs `scripts/smoke-test.sh` against it as a post-deploy gate. This is a deliberate cost-control decision, not a missing automation: GKE Autopilot and Atlas both bill continuously, and the brief's requirement is that the pipeline *automate* build/test/deploy — it doesn't mandate that every push triggers a live cloud deploy. The pipeline still automates the deploy step fully; it's just invoked deliberately rather than on every commit.
+- **`.github/workflows/deploy.yml`** — **manually triggered only** (`workflow_dispatch`), not on every push. It runs `terraform apply` against `terraform/k8s-gcp`, waits for the GCE Ingress to get an external IP, then runs `scripts/smoke-test.sh` against it as a post-deploy gate. This is a deliberate cost-control decision, not a missing automation: GKE Autopilot bills continuously, and the brief's requirement is that the pipeline *automate* build/test/deploy — it doesn't mandate that every push triggers a live cloud deploy. The pipeline still automates the deploy step fully; it's just invoked deliberately rather than on every commit.
 
 ### Scaling
 
@@ -321,7 +322,7 @@ GKE Autopilot enables Cloud Monitoring and Cloud Logging by default — no extra
 
 ### Secrets
 
-Atlas connection URI and the alert webhook URL are provisioned into **GCP Secret Manager** by `terraform/infra-gcp`, then read at `terraform/k8s-gcp` apply time via `google_secret_manager_secret_version` data sources — never re-entered as plaintext cloud tfvars.
+The alert webhook URL is provisioned into **GCP Secret Manager** by `terraform/infra-gcp`, then read at `terraform/k8s-gcp` apply time via a `google_secret_manager_secret_version` data source — never re-entered as a plaintext cloud tfvar. MongoDB is self-hosted inside the cluster (Atlas was tried first — see `docs/adr/0002-self-hosted-mongo-on-gke.md`), so its connection string is just the in-cluster DNS name `mongodb://mongo:27017`, not a secret.
 
 ## Verification Checklist
 
@@ -341,8 +342,8 @@ Atlas connection URI and the alert webhook URL are provisioned into **GCP Secret
 - [x] Webhook alert fires on failure (verified via webhook.site, see Challenge 6)
 - [x] Smoke tests pass → `./scripts/smoke-test.sh`
 
-### Phase 2 (cloud) — pending a real `terraform apply` against GCP/Atlas
-- [ ] `terraform -chdir=terraform/infra-gcp apply` → GKE, Artifact Registry, Atlas, Secret Manager, WIF provisioned
+### Phase 2 (cloud) — pending a real `terraform apply` against GCP
+- [ ] `terraform -chdir=terraform/infra-gcp apply` → GKE, Artifact Registry, Secret Manager, WIF provisioned
 - [ ] Push to `main` → `ci.yml` builds and pushes all 3 images
 - [ ] Manually trigger `deploy.yml` → `k8s-gcp` applies, GCE Ingress gets an external IP
 - [ ] CRUD works end-to-end via the external IP
@@ -405,7 +406,7 @@ terraform -chdir=terraform/infra-gcp destroy
 │   ├── modules/mern-app/           # Shared module: Backend/Frontend/Ingress/CronJob/HPA
 │   │   ├── backend.tf, frontend.tf, ingress.tf, etl-cronjob.tf, hpa.tf, secrets.tf
 │   │   └── variables.tf, outputs.tf
-│   ├── infra-gcp/                  # GKE Autopilot, Artifact Registry, WIF, Secret Manager, Atlas
+│   ├── infra-gcp/                  # GKE Autopilot, Artifact Registry, WIF, Secret Manager (webhook)
 │   │   └── *.tf, terraform.tfvars.example
 │   └── k8s-gcp/                    # Calls modules/mern-app with cloud values
 │       └── *.tf, terraform.tfvars.example
