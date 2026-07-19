@@ -241,6 +241,30 @@ kubectl describe cronjob etl-cronjob
 
 **Uçtan uca doğrulandı**: `ETL.py` kasıtlı olarak bozuldu (404 dönen bir endpoint'e yönlendirilip `raise_for_status()` eklendi), imaj yeniden build edildi, `kubectl create job --from=cronjob/etl-cronjob` çalıştırıldı ve pod'un traceback'inin yakalanıp bir test webhook'una ([webhook.site](https://webhook.site) üzerinden) Discord formatlı bir embed olarak POST edildiği doğrulandı — istek doğru job adı, zaman damgası ve log parçasıyla ulaştı. Planlanmamış bir bonus olarak, gerçek saatlik zamanlanmış CronJob çalışması da bu pencerede tetiklendi ve aynı uyarıyı otomatik olarak ateşledi, bu da yolun manuel tetikleme olmadan uçtan uca çalıştığını kanıtladı. Ardından `ETL.py` eski haline döndürüldü ve imaj yeniden build edilerek başarı yolunun sessiz kaldığı (exit 0'da uyarı yok) doğrulandı.
 
+### Faz 2 Zorlukları (Bulut)
+
+Faz 2, gerçek bulut altyapısına geçince ortaya çıkan, minikube'de hiç görülmemiş beş gerçek sorunla karşılaştı:
+
+**Zorluk 7: MongoDB Atlas Organizasyonunun Ödeme Gecikmesi Kilidi**
+**Problem**: Plan MongoDB Atlas (M0 free tier) kullanmayı öngörüyordu, ama kullanılabilir tek Atlas organizasyonu, $0 bekleyen fatura olsa bile Public API'yi devre dışı bırakan bir ödeme-gecikmesi bayrağıyla kilitliydi (`PUBLIC_API_DISABLED_DELINQUENT_ORG`, HTTP 402).
+**Çözüm**: Kalan teslim süresinde MongoDB desteğiyle çözülmesi riskli görüldü; Atlas tamamen bırakıldı, MongoDB `terraform/k8s-gcp/mongo.tf` ile GKE üzerinde self-hosted olarak çalıştırıldı (`terraform/local/mongo.tf` ile aynı Deployment+PVC+Service şekli, GKE'nin `standard-rwo` storage class'ı ile).
+
+**Zorluk 8: GCE Ingress Hiçbir Şey Provizyonlamadı**
+**Problem**: `terraform apply` başarıyla tamamlanıyordu ama `Ingress` nesnesi 10+ dakika boyunca hiçbir event almadı; kümede "gce" adında bir `IngressClass` hiç kayıtlı değildi ve GCP'de backend-service/url-map hiç oluşmadı.
+**Çözüm**: Kök neden netleşmedi (bu GKE sürümünün varsayılan L7 yolunu Gateway API'ye kaydırmış olması muhtemel), ama zaman kısıtı yüzünden daha fazla araştırılmadı. `frontend` ve `backend` doğrudan `type: LoadBalancer` Service olarak açıldı — GCP cloud-controller-manager'ın temel, Ingress-GCE eklentisine bağımlı olmayan davranışı. Trade-off: tek IP + path routing yerine iki ayrı external IP (frontend `:3000`, backend `:5050`).
+
+**Zorluk 9: Frontend'in Sabitlenmiş `localhost:5050` Fetch'i Gerçek Tarayıcıda Kırıldı**
+**Problem**: Stub client tüm fetch çağrılarında `http://localhost:5050` kullanıyordu — minikube'de zararsızdı, ama frontend gerçek bir public IP'den sunulunca Chrome'un Private Network Access politikası, public bir sayfanın loopback adresine fetch atmasını blokladı. `curl` tabanlı smoke testler (sunucu-sunucu) sorunsuz geçiyordu, ama gerçek bir tarayıcıda her API çağrısı "Failed to fetch" veriyordu.
+**Çözüm**: 4 client dosyası `process.env.REACT_APP_API_URL`'i okuyacak şekilde güncellendi (yoksa `localhost:5050`'e düşer, yerel davranış değişmedi); backend'in LoadBalancer IP'si `ci.yml`'de bir Docker build-arg olarak build zamanında gömülüyor. Gerekçe: `docs/adr/0004-frontend-api-url-build-arg.md`.
+
+**Zorluk 10: `deploy.yml`'de Eksik `gke-gcloud-auth-plugin`**
+**Problem**: "LoadBalancer IP'sini bekle" adımı, IP'ler gerçekte atanmış ve erişilebilir olsa bile tutarlı şekilde zaman aşımına uğruyordu. `terraform apply` başarıyla tamamlanıyordu çünkü kubernetes provider token'ı doğrudan API server'a geçiyordu, ama sonraki çıplak `kubectl` çağrıları, kurulu olmayan bir exec plugin'e bağımlı kimlik doğrulaması üzerinden sessizce başarısız oluyordu.
+**Çözüm**: `setup-gcloud` adımına `install_components: gke-gcloud-auth-plugin` eklendi, job seviyesinde `USE_GKE_GCLOUD_AUTH_PLUGIN=True` env'i eklendi. Düzeltme sonrası `deploy.yml` 2m23s'de tamamen yeşil geçti (kendi smoke-test kapısı dahil).
+
+**Zorluk 11: K8s Secret'ta Çift Base64 Encoding**
+**Problem**: Backend, `ATLAS_URI`'yi `secretKeyRef` ile enjekte edilen bir Secret'tan okuyunca `MongoParseError: Invalid scheme` ile CrashLoopBackOff'a giriyordu — bu path Faz 1'de hiç test edilmemişti (env değeri o zaman doğrudan plaintext geçiliyordu).
+**Çözüm**: `kubernetes_secret` kaynağının `data` alanı, Terraform provider tarafından gönderilmeden önce zaten base64'e çevriliyor; `secrets.tf`'te ayrıca `base64encode()` çağırmak değeri iki kez encode ediyordu. Çağrı kaldırıldı.
+
 ## İzleme & Loglar
 
 ### Pod loglarını görüntüle

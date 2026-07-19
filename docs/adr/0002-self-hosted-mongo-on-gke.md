@@ -4,7 +4,7 @@ status: accepted
 
 # Self-hosted MongoDB on GKE, not Atlas
 
-ADR-0001 chose MongoDB Atlas (M0 free tier) for the cloud path, reasoning that the app's `ATLAS_URI` env var name signaled the originally-intended architecture and that it removed a stateful workload from Autopilot. In practice, the only available Atlas organization had a stuck billing-delinquency flag that disabled its Public API (`PUBLIC_API_DISABLED_DELINQUENT_ORG`, HTTP 402) even with a $0 pending invoice — not resolvable from the UI in the time available under an 18-hour submission deadline, and creating a fresh Atlas account/org mid-deploy added more external-dependency risk than it removed.
+ADR-0001 chose MongoDB Atlas (M0 free tier) for the cloud path, reasoning that the app's `ATLAS_URI` env var name signaled the originally-intended architecture and that it removed a stateful workload from Autopilot. In practice, the only available Atlas organization had a stuck billing-delinquency flag that disabled its Public API (`PUBLIC_API_DISABLED_DELINQUENT_ORG`, HTTP 402) even with a $0 pending invoice — not resolvable from the UI in the few hours remaining before the submission deadline, and creating a fresh Atlas account/org mid-deploy added more external-dependency risk than it removed.
 
 We reverted to self-hosting MongoDB inside the GKE cluster (`terraform/k8s-gcp/mongo.tf`): same Deployment + PersistentVolumeClaim + Service shape as `terraform/local/mongo.tf`, using GKE's `standard-rwo` storage class instead of minikube's `standard`. This removes the `mongodbatlas` Terraform provider, the Atlas-related Secret Manager secret, and every Atlas-specific variable — one less external account and API dependency in the deploy path.
 
