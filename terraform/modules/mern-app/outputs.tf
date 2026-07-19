@@ -1,5 +1,5 @@
 output "ingress_name" {
-  value = kubernetes_ingress_v1.main.metadata[0].name
+  value = var.create_ingress ? kubernetes_ingress_v1.main[0].metadata[0].name : null
 }
 
 output "backend_service_name" {

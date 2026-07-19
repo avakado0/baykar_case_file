@@ -26,9 +26,25 @@ variable "image_pull_policy" {
 }
 
 variable "ingress_class_name" {
-  description = "nginx for minikube addon, gce for GKE native Ingress"
+  description = "nginx for minikube addon"
   type        = string
   default     = "nginx"
+}
+
+variable "create_ingress" {
+  description = "Create a path-routed Ingress (minikube's nginx addon). Cloud path uses direct LoadBalancer Services instead — see docs/adr/0003."
+  type        = bool
+  default     = true
+}
+
+variable "frontend_service_type" {
+  type    = string
+  default = "ClusterIP"
+}
+
+variable "backend_service_type" {
+  type    = string
+  default = "ClusterIP"
 }
 
 variable "mongo_uri" {

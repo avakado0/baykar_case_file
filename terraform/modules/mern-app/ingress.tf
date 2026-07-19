@@ -1,4 +1,6 @@
 resource "kubernetes_ingress_v1" "main" {
+  count = var.create_ingress ? 1 : 0
+
   metadata {
     name      = "main"
     namespace = var.namespace

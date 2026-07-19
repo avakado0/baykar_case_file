@@ -82,6 +82,6 @@ resource "kubernetes_service" "frontend" {
       target_port = 3000
     }
 
-    type = "ClusterIP"
+    type = var.frontend_service_type
   }
 }

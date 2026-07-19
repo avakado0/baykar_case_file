@@ -99,6 +99,6 @@ resource "kubernetes_service" "backend" {
       target_port = 5050
     }
 
-    type = "ClusterIP"
+    type = var.backend_service_type
   }
 }

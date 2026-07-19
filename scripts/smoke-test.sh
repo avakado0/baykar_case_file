@@ -5,18 +5,30 @@
 
 set -e
 
-INGRESS_IP="${1:-$(minikube ip)}"
-INGRESS_URL="http://$INGRESS_IP"
-BACKEND_URL="$INGRESS_URL/api"
+# Usage:
+#   smoke-test.sh                          # minikube, single nginx Ingress IP, port 80
+#   smoke-test.sh <ingress-ip>              # minikube/cloud with one shared host
+#   smoke-test.sh <frontend-ip> <backend-ip> # cloud: separate LoadBalancer Services, no Ingress
+FRONTEND_IP="${1:-$(minikube ip)}"
+BACKEND_IP="${2:-$FRONTEND_IP}"
+FRONTEND_URL="http://$FRONTEND_IP:3000"
+if [ "$BACKEND_IP" = "$FRONTEND_IP" ] && [ -z "${2:-}" ]; then
+  # single-host mode (minikube nginx Ingress): everything on port 80, path-routed
+  FRONTEND_URL="http://$FRONTEND_IP"
+  BACKEND_URL="$FRONTEND_URL"
+else
+  # two-host mode (cloud LoadBalancer Services): backend on its own IP:port
+  BACKEND_URL="http://$BACKEND_IP:5050"
+fi
 
 echo "=== Smoke Tests for Baykar Deployment ==="
-echo "Ingress IP: $INGRESS_IP"
-echo "Testing at: $INGRESS_URL"
+echo "Frontend: $FRONTEND_URL"
+echo "Backend:  $BACKEND_URL"
 echo ""
 
 # Test 1: Frontend loads
 echo "[1/7] Testing frontend root path..."
-RESPONSE=$(curl -s -w "\n%{http_code}" "$INGRESS_URL/")
+RESPONSE=$(curl -s -w "\n%{http_code}" "$FRONTEND_URL/")
 STATUS=$(echo "$RESPONSE" | tail -n1)
 if [ "$STATUS" = "200" ]; then
   echo "✓ Frontend loads (HTTP $STATUS)"
@@ -27,7 +39,7 @@ fi
 
 # Test 2: Health check endpoint
 echo "[2/7] Testing backend health check..."
-RESPONSE=$(curl -s -w "\n%{http_code}" "$INGRESS_URL/healthcheck")
+RESPONSE=$(curl -s -w "\n%{http_code}" "$BACKEND_URL/healthcheck")
 STATUS=$(echo "$RESPONSE" | tail -n1)
 if [ "$STATUS" = "200" ]; then
   echo "✓ Health check OK (HTTP $STATUS)"
@@ -38,7 +50,7 @@ fi
 
 # Test 3: GET /record (empty)
 echo "[3/7] Testing GET /record..."
-RESPONSE=$(curl -s -w "\n%{http_code}" "$INGRESS_URL/record")
+RESPONSE=$(curl -s -w "\n%{http_code}" "$BACKEND_URL/record")
 STATUS=$(echo "$RESPONSE" | tail -n1)
 if [ "$STATUS" = "200" ]; then
   echo "✓ GET /record OK (HTTP $STATUS)"
@@ -49,7 +61,7 @@ fi
 
 # Test 4: POST /record (create)
 echo "[4/7] Testing POST /record..."
-RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$INGRESS_URL/record" \
+RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$BACKEND_URL/record" \
   -H "Content-Type: application/json" \
   -d '{"name":"Test","position":"Engineer","level":"Junior"}')
 STATUS=$(echo "$RESPONSE" | tail -n1)
@@ -65,7 +77,7 @@ fi
 # Test 5: GET /record/:id (retrieve)
 if [ -n "$RECORD_ID" ]; then
   echo "[5/7] Testing GET /record/:id..."
-  RESPONSE=$(curl -s -w "\n%{http_code}" "$INGRESS_URL/record/$RECORD_ID")
+  RESPONSE=$(curl -s -w "\n%{http_code}" "$BACKEND_URL/record/$RECORD_ID")
   STATUS=$(echo "$RESPONSE" | tail -n1)
   if [ "$STATUS" = "200" ]; then
     echo "✓ GET /record/:id OK (HTTP $STATUS)"
@@ -78,7 +90,7 @@ fi
 # Test 6: PATCH /record/:id (update)
 if [ -n "$RECORD_ID" ]; then
   echo "[6/7] Testing PATCH /record/:id..."
-  RESPONSE=$(curl -s -w "\n%{http_code}" -X PATCH "$INGRESS_URL/record/$RECORD_ID" \
+  RESPONSE=$(curl -s -w "\n%{http_code}" -X PATCH "$BACKEND_URL/record/$RECORD_ID" \
     -H "Content-Type: application/json" \
     -d '{"name":"Updated","position":"Senior","level":"Expert"}')
   STATUS=$(echo "$RESPONSE" | tail -n1)
