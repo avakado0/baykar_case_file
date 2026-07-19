@@ -16,10 +16,16 @@ jobs:
         include:
           - name: mern-backend
             context: mern-project/server
+            build_args: ""
           - name: mern-client
             context: mern-project/client
+            # Baked in at build time since the frontend is a static SPA — see
+            # docs/adr/0004-frontend-api-url-build-arg.md. Update this repo
+            # variable if the backend LoadBalancer IP ever changes.
+            build_args: "--build-arg REACT_APP_API_URL=${{ vars.BACKEND_URL }}"
           - name: etl-script
             context: python-project
+            build_args: ""
 
     steps:
       - name: Checkout
@@ -43,7 +49,8 @@ jobs:
       # is the functional test that build-only can't catch.
       - name: Build image
         run: |
-          docker build -t ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.ARTIFACT_REGISTRY_REPO }}/${{ matrix.name }}:${{ github.sha }} \
+          docker build ${{ matrix.build_args }} \
+                       -t ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.ARTIFACT_REGISTRY_REPO }}/${{ matrix.name }}:${{ github.sha }} \
                        -t ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.ARTIFACT_REGISTRY_REPO }}/${{ matrix.name }}:latest \
                        ${{ matrix.context }}
 
