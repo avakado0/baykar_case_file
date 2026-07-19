@@ -38,13 +38,17 @@ ETL CronJob: Saatlik zamanlanmış (0 * * * *)
 
 ### Bulut (GKE, gerçek public IP'ler — aşağıdaki Faz 2'ye bakın)
 
-**API Durumu — tarayıcı tarafından backend'in kendi LoadBalancer IP'sinden canlı olarak çekildi:**
+**API Durumu — adres çubuğunda gerçek LoadBalancer IP'si görünür, tarayıcı tarafından backend'in kendi IP'sinden canlı olarak çekildi:**
 
-![Bulut API Durumu](screenshots/cloud-healthcheck.png)
+![Bulut API Durumu](screenshots/health_check_live.png)
 
 **Kayıt Listesi — self-hosted MongoDB'den canlı olarak render edilen CRUD verisi, port-forward veya workaround gerekmeden:**
 
-![Bulut Kayıt Listesi](screenshots/cloud-record-list.png)
+![Bulut Kayıt Listesi](screenshots/records_list.png)
+
+**Kayıt Oluşturma formu — canlı frontend'den:**
+
+![Bulut Kayıt Oluştur](screenshots/create_new_record_live.png)
 
 **Cloud Monitoring Dashboard — GKE Autopilot'un yerleşik izlemesi (CPU/bellek kullanımı, pod uyarı olayları, container hata logları), brief'in izleme gereksinimini karşılar, ekstra Terraform veya kurulum gerekmeden:**
 
