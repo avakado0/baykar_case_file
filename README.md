@@ -1,5 +1,7 @@
 # Baykar DevOps Case: K8s Dağıtımı (Yerel + Bulut)
 
+**Repo**: https://github.com/avakado0/baykar_case_file
+
 MERN CRUD uygulaması ve Python ETL scriptinin, Terraform kullanılarak Kubernetes'e production tarzı dağıtımı. Proje iki fazda ilerledi:
 
 - **Faz 1 (yerel)** — minikube üzerinde tam uçtan uca dağıtım: Dockerize edilmiş MERN app + Python ETL, Terraform ile provizyonlanan K8s kaynakları, nginx Ingress, webhook uyarılı saatlik ETL CronJob. Stub'ın kendi acceptance kriterlerini karşılıyor. Detay: `_plans/FINISHED_01_local-k8s-implementation.md`.
@@ -312,17 +314,14 @@ kubectl top pods
 
 Brief, gerçek bir bulut ortamına dağıtım ile otomatik bir build/test/deploy boru hattı istiyor. Yukarıdaki Faz 1, uygulama seviyesindeki kabul kriterlerini yerelde karşılıyor; bu faz brief'in bulut, CI/CD, ölçekleme ve izleme gereksinimlerini karşılıyor. Tam gerekçe: `_plans/02_cloud-cicd-implementation.md`, `docs/adr/0001-phase2-cloud-architecture.md`, `docs/adr/0002-self-hosted-mongo-on-gke.md`.
 
-### 🔴 Canlı Demo
+### 🔴 Canlı Demo (kapatıldı)
 
-Bu değerlendirme penceresi boyunca aşağıdaki adresler gerçek GKE Autopilot kümesinde canlı ve erişilebilir olacak (inceleme tamamlandıktan sonra maliyeti durdurmak için `terraform destroy` ile kapatılacak):
+Değerlendirme penceresi boyunca aşağıdaki adresler gerçek GKE Autopilot kümesinde canlı ve erişilebildi (ekran görüntüleri yukarıda bu adreslerin adres çubuğunda görünür şekilde alındı). İnceleme tamamlandıktan sonra maliyeti durdurmak için `terraform destroy` ile kapatıldı — adresler artık yanıt vermiyor:
 
-- **Frontend**: http://34.53.254.50:3000
-- **Backend API / Health check**: http://207.175.21.137:5050/healthcheck
+- ~~Frontend: http://34.53.254.50:3000~~
+- ~~Backend API / Health check: http://207.175.21.137:5050/healthcheck~~
 
-```bash
-curl http://207.175.21.137:5050/healthcheck
-curl http://207.175.21.137:5050/record
-```
+Yeniden canlandırmak için "Tek Seferlik Bulut Kurulumu" ve "Deploy tetikleyicisi" adımlarını tekrar çalıştırmak yeterli — altyapı tamamen Terraform ile tanımlı, elle yapılan hiçbir adım yok.
 
 ### Mimari
 
@@ -417,7 +416,7 @@ Uyarı webhook URL'i `terraform/infra-gcp` tarafından **GCP Secret Manager**'a 
 - [x] `scripts/smoke-test.sh <frontend-ip> <backend-ip>` → 7 kontrolün tümü geçiyor (hem manuel hem `deploy.yml`'in kendi post-deploy kapısı içinde)
 - [x] Ekran görüntüleri çekildi (canlı uygulama)
 - [x] Cloud Monitoring dashboard ekran görüntüsü
-- [ ] `k8s-gcp` ve `infra-gcp`'nin ikisinde de `terraform destroy` → temiz teardown, atıl faturalandırma kalmaz (submission incelemesinden sonra veya demo bittiğinde yapın)
+- [x] `k8s-gcp` ve `infra-gcp`'nin ikisinde de `terraform destroy` → temiz teardown, atıl faturalandırma kalmaz (7 kaynak destroy edildi, `gcloud container clusters list` ve `gcloud artifacts repositories list` boş döndü — doğrulandı)
 
 ## Temizlik
 
