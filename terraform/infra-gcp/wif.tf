@@ -46,8 +46,20 @@ resource "google_project_iam_member" "gke_developer" {
   member  = "serviceAccount:${google_service_account.github_actions.email}"
 }
 
+resource "google_project_iam_member" "compute_viewer" {
+  project = var.gcp_project_id
+  role    = "roles/compute.viewer"
+  member  = "serviceAccount:${google_service_account.github_actions.email}"
+}
+
 resource "google_project_iam_member" "secret_accessor" {
   project = var.gcp_project_id
   role    = "roles/secretmanager.secretAccessor"
+  member  = "serviceAccount:${google_service_account.github_actions.email}"
+}
+
+resource "google_project_iam_member" "secret_viewer" {
+  project = var.gcp_project_id
+  role    = "roles/secretmanager.viewer"
   member  = "serviceAccount:${google_service_account.github_actions.email}"
 }
