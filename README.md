@@ -364,7 +364,7 @@ The alert webhook URL is provisioned into **GCP Secret Manager** by `terraform/i
 - [x] CRUD works end-to-end via those two IPs (verified in a real browser, not just curl — see ADR-0004)
 - [x] `kubectl get hpa` → backend + frontend HPAs active, reporting real CPU utilization
 - [x] ETL CronJob success + forced-failure webhook test (Secret-Manager-sourced URL) both pass — alert POST confirmed via webhook.site request log
-- [x] `scripts/smoke-test.sh <frontend-ip> <backend-ip>` → all 7 checks pass
+- [x] `scripts/smoke-test.sh <frontend-ip> <backend-ip>` → all 7 checks pass (both manually and inside `deploy.yml`'s own post-deploy gate)
 - [x] Screenshots captured (live app)
 - [ ] Cloud Monitoring dashboard screenshot
 - [ ] `terraform destroy` on both `k8s-gcp` and `infra-gcp` → clean teardown, no orphaned billing (do this after submission review, or once you're done demoing)
