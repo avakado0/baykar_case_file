@@ -11,7 +11,11 @@ The actual case brief (`_brief/Case Tanıtım Metni_Tr.txt`) asks for more than 
 
 This is a live, time-boxed submission (18 hours remaining as of the grilling session) — cost-conscious choices below (Autopilot, manual deploy gate) still hold, but scope should stay lean enough to finish and verify within the window. Grilling session below resolved the architecture; this plan captures those decisions before execution.
 
-> **Amendment (during execution)**: the MongoDB Atlas decision below was reversed mid-implementation — the only available Atlas org had a stuck billing-delinquency flag blocking its API, not fixable within the time window. Reverted to self-hosted MongoDB on GKE instead. Every other decision in this table stands unchanged. Full rationale: `docs/adr/0002-self-hosted-mongo-on-gke.md`.
+> **Amendment (during execution)**: the MongoDB Atlas decision below was reversed mid-implementation — the only available Atlas org had a stuck billing-delinquency flag blocking its API, not fixable within the time window. Reverted to self-hosted MongoDB on GKE instead. Full rationale: `docs/adr/0002-self-hosted-mongo-on-gke.md`.
+>
+> **Amendment 2 (during execution)**: the GCE Ingress access/TLS decision below was also reversed — the Ingress-GCE controller never provisioned anything on this GKE version (no IngressClass registered, zero backend-services created after 10+ min). Reverted to direct `LoadBalancer` Services for frontend and backend. Full rationale: `docs/adr/0003-loadbalancer-services-not-ingress.md`.
+>
+> Every other decision in this table stands unchanged.
 
 ## Decisions Locked (this grilling session)
 

@@ -270,7 +270,10 @@ GitHub Actions (ci.yml)          GitHub Actions (deploy.yml)
   build backend/frontend/etl  →    workflow_dispatch only
   push to Artifact Registry        terraform apply terraform/k8s-gcp
   (auth: Workload Identity          → GKE Autopilot cluster
-   Federation, keyless)             → GCE Ingress (HTTP LB, external IP)
+   Federation, keyless)             → frontend + backend as LoadBalancer
+                                       Services, each own external IP
+                                       (GCE Ingress didn't provision on
+                                       this GKE version — see ADR-0003)
                                      → HPA: backend + frontend
                                        (min 1 / max 3 / 70% CPU)
                                      → Webhook secret pulled from GCP
@@ -288,7 +291,7 @@ GitHub Actions (ci.yml)          GitHub Actions (deploy.yml)
 | `terraform/local/` | minikube path, unchanged from Phase 1 |
 | `terraform/modules/mern-app/` | Backend/Frontend Deployment+Service, Ingress, ETL CronJob, HPA — shared by local and cloud so definitions can't drift apart |
 | `terraform/infra-gcp/` | Cloud resources: GKE Autopilot, Artifact Registry, Workload Identity Federation, Secret Manager (webhook URL) |
-| `terraform/k8s-gcp/` | Calls `modules/mern-app` with cloud values (Artifact Registry images, `gce` Ingress class, Secret Manager-sourced webhook env) + self-hosted `mongo.tf` |
+| `terraform/k8s-gcp/` | Calls `modules/mern-app` with cloud values (Artifact Registry images, LoadBalancer Services instead of Ingress, Secret Manager-sourced webhook env) + self-hosted `mongo.tf` |
 
 ### One-time cloud setup (manual, infrequent)
 
@@ -306,7 +309,7 @@ Copy the outputs into the repo's GitHub Actions **Variables** (Settings → Secr
 ### CI/CD pipeline
 
 - **`.github/workflows/ci.yml`** — on every push to `main`: builds the backend, frontend, and ETL images. Since the stub app ships with no unit tests (Phase 1 decision: stub logic stays unmodified), a failed `docker build` *is* the test gate. On success, pushes all three images to Artifact Registry via keyless Workload Identity Federation.
-- **`.github/workflows/deploy.yml`** — **manually triggered only** (`workflow_dispatch`), not on every push. It runs `terraform apply` against `terraform/k8s-gcp`, waits for the GCE Ingress to get an external IP, then runs `scripts/smoke-test.sh` against it as a post-deploy gate. This is a deliberate cost-control decision, not a missing automation: GKE Autopilot bills continuously, and the brief's requirement is that the pipeline *automate* build/test/deploy — it doesn't mandate that every push triggers a live cloud deploy. The pipeline still automates the deploy step fully; it's just invoked deliberately rather than on every commit.
+- **`.github/workflows/deploy.yml`** — **manually triggered only** (`workflow_dispatch`), not on every push. It runs `terraform apply` against `terraform/k8s-gcp`, waits for the frontend and backend `LoadBalancer` Services to each get an external IP (GCE Ingress didn't provision on this GKE version — see `docs/adr/0003-loadbalancer-services-not-ingress.md`), then runs `scripts/smoke-test.sh` against both as a post-deploy gate. This is a deliberate cost-control decision, not a missing automation: GKE Autopilot bills continuously, and the brief's requirement is that the pipeline *automate* build/test/deploy — it doesn't mandate that every push triggers a live cloud deploy. The pipeline still automates the deploy step fully; it's just invoked deliberately rather than on every commit.
 
 ### Scaling
 
@@ -345,11 +348,11 @@ The alert webhook URL is provisioned into **GCP Secret Manager** by `terraform/i
 ### Phase 2 (cloud) — pending a real `terraform apply` against GCP
 - [ ] `terraform -chdir=terraform/infra-gcp apply` → GKE, Artifact Registry, Secret Manager, WIF provisioned
 - [ ] Push to `main` → `ci.yml` builds and pushes all 3 images
-- [ ] Manually trigger `deploy.yml` → `k8s-gcp` applies, GCE Ingress gets an external IP
-- [ ] CRUD works end-to-end via the external IP
+- [ ] Manually trigger `deploy.yml` → `k8s-gcp` applies, frontend + backend LoadBalancer Services each get an external IP
+- [ ] CRUD works end-to-end via those two IPs
 - [ ] `kubectl get hpa` → backend + frontend HPAs active
 - [ ] ETL CronJob success + forced-failure webhook test (Secret-Manager-sourced URL) both pass
-- [ ] `scripts/smoke-test.sh <external-ip>` → all checks pass
+- [ ] `scripts/smoke-test.sh <frontend-ip> <backend-ip>` → all checks pass
 - [ ] Screenshots captured (live app + Cloud Monitoring dashboard)
 - [ ] `terraform destroy` on both `k8s-gcp` and `infra-gcp` → clean teardown, no orphaned billing
 
