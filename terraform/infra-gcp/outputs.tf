@@ -30,3 +30,7 @@ output "github_actions_service_account_email" {
 output "webhook_url_secret_id" {
   value = google_secret_manager_secret.webhook_url.secret_id
 }
+
+output "tfstate_bucket" {
+  value = google_storage_bucket.tfstate.name
+}

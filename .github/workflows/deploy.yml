@@ -35,7 +35,7 @@ jobs:
 
       - name: Terraform init
         working-directory: terraform/k8s-gcp
-        run: terraform init
+        run: terraform init -backend-config="bucket=${{ vars.GCP_PROJECT_ID }}-tfstate"
 
       - name: Terraform apply
         working-directory: terraform/k8s-gcp

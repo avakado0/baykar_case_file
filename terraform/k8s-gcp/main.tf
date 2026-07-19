@@ -9,6 +9,14 @@ terraform {
       version = "~> 2.23"
     }
   }
+
+  # Bucket passed at init time via -backend-config="bucket=..." (see
+  # deploy.yml and README) — CI runs on a fresh runner each time, so state
+  # must live outside the ephemeral local filesystem or every apply starts
+  # from zero and collides with resources the last run already created.
+  backend "gcs" {
+    prefix = "k8s-gcp"
+  }
 }
 
 provider "google" {
