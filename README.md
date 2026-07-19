@@ -36,6 +36,18 @@ ETL CronJob: Scheduled every hour (0 * * * *)
 
 ## Screenshots
 
+### Cloud (GKE, real public IPs — see Phase 2 below)
+
+**API Status — fetched live by the browser from the backend's own LoadBalancer IP:**
+
+![Cloud API Status](screenshots/cloud-healthcheck.png)
+
+**Record List — CRUD data rendered live from self-hosted MongoDB, no port-forward or workaround needed:**
+
+![Cloud Record List](screenshots/cloud-record-list.png)
+
+### Local (minikube, Phase 1)
+
 **Frontend — API Status page (served via nginx Ingress on minikube):**
 
 ![Frontend](screenshots/frontend.png)
@@ -345,16 +357,17 @@ The alert webhook URL is provisioned into **GCP Secret Manager** by `terraform/i
 - [x] Webhook alert fires on failure (verified via webhook.site, see Challenge 6)
 - [x] Smoke tests pass → `./scripts/smoke-test.sh`
 
-### Phase 2 (cloud) — pending a real `terraform apply` against GCP
-- [ ] `terraform -chdir=terraform/infra-gcp apply` → GKE, Artifact Registry, Secret Manager, WIF provisioned
-- [ ] Push to `main` → `ci.yml` builds and pushes all 3 images
-- [ ] Manually trigger `deploy.yml` → `k8s-gcp` applies, frontend + backend LoadBalancer Services each get an external IP
-- [ ] CRUD works end-to-end via those two IPs
-- [ ] `kubectl get hpa` → backend + frontend HPAs active
-- [ ] ETL CronJob success + forced-failure webhook test (Secret-Manager-sourced URL) both pass
-- [ ] `scripts/smoke-test.sh <frontend-ip> <backend-ip>` → all checks pass
-- [ ] Screenshots captured (live app + Cloud Monitoring dashboard)
-- [ ] `terraform destroy` on both `k8s-gcp` and `infra-gcp` → clean teardown, no orphaned billing
+### Phase 2 (cloud) — live on GCP
+- [x] `terraform -chdir=terraform/infra-gcp apply` → GKE, Artifact Registry, Secret Manager, WIF provisioned
+- [x] Push to `main` → `ci.yml` builds and pushes all 3 images
+- [x] Manually trigger `deploy.yml` → `k8s-gcp` applies, frontend + backend LoadBalancer Services each get an external IP
+- [x] CRUD works end-to-end via those two IPs (verified in a real browser, not just curl — see ADR-0004)
+- [x] `kubectl get hpa` → backend + frontend HPAs active, reporting real CPU utilization
+- [x] ETL CronJob success + forced-failure webhook test (Secret-Manager-sourced URL) both pass — alert POST confirmed via webhook.site request log
+- [x] `scripts/smoke-test.sh <frontend-ip> <backend-ip>` → all 7 checks pass
+- [x] Screenshots captured (live app)
+- [ ] Cloud Monitoring dashboard screenshot
+- [ ] `terraform destroy` on both `k8s-gcp` and `infra-gcp` → clean teardown, no orphaned billing (do this after submission review, or once you're done demoing)
 
 ## Cleanup
 
