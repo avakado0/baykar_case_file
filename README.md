@@ -209,10 +209,10 @@ kubectl describe cronjob etl-cronjob
 
 | Karar | Gerekçe |
 |----------|-----------|
-| **minikube** (kind değil) | Yerel geliştirme, bulut maliyeti yok, daha basit kurulum |
-| **Terraform** (Helm değil) | Açık kaynak kontrolü, templating katmanı yok |
+| **minikube** | Yerel geliştirme için `kind` yerine seçildi: bulut maliyeti yok, daha basit kurulum |
+| **Terraform** | Kubernetes orkestrasyonu için Helm yerine seçildi: açık kaynak kontrolü, templating katmanı yok |
 | **imagePullPolicy: Never** | İmajlar minikube daemon'ına build ediliyor, daha hızlı iterasyon |
-| **PersistentVolumeClaim** (StatefulSet değil) | Tek Mongo replikası yeterli, yerelde daha basit |
+| **PersistentVolumeClaim** | Tek Mongo replikası için StatefulSet yerine seçildi: yeterli ve yerelde daha basit |
 | **nginx Ingress** | Standart K8s ingress, tek giriş noktasından routing |
 | **Webhook ile uyarı** | Minimal altyapı, Prometheus/Loki/Grafana yığını yok |
 | **CronJob** (harici zamanlayıcı değil) | Native Kubernetes, dahili retry + geçmiş kaydı |
