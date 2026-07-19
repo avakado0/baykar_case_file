@@ -1,4 +1,8 @@
 resource "kubernetes_persistent_volume_claim" "mongo_pvc" {
+  # standard-rwo uses VolumeBindingMode WaitForFirstConsumer — the PVC only
+  # binds once a Pod mounting it is scheduled, so don't block apply on Bound.
+  wait_until_bound = false
+
   metadata {
     name      = "mongo-pvc"
     namespace = "default"
