@@ -2,15 +2,15 @@
 status: accepted
 ---
 
-# Direct LoadBalancer Services on GKE, not GCE Ingress
+# GKE'de doğrudan LoadBalancer Service, GCE Ingress değil
 
-ADR-0001 chose a GCE HTTP(S) Load Balancer via native GKE Ingress (`ingressClassName: gce`) for cloud access — bare external IP, HTTP only, least setup. In practice, on this cluster's GKE version, the legacy Ingress-GCE controller never provisioned anything: no `IngressClass` named `gce` was ever registered, the `Ingress` object accumulated zero events after 10+ minutes, and `gcloud compute backend-services list` / `url-maps list` stayed empty throughout. Root cause not confirmed (likely this GKE version has moved the default L7 path toward Gateway API), but diagnosing further wasn't worth the time against a submission deadline.
+ADR-0001, bulut erişimi için native GKE Ingress (`ingressClassName: gce`) üzerinden bir GCE HTTP(S) Load Balancer seçmişti — bare external IP, sadece HTTP, en az kurulum. Pratikte, bu kümenin GKE sürümünde, legacy Ingress-GCE controller hiçbir şey provizyonlamadı: "gce" adında bir `IngressClass` hiç kayıtlı olmadı, `Ingress` nesnesi 10+ dakika sonra sıfır event biriktirdi, ve `gcloud compute backend-services list` / `url-maps list` boyunca boş kaldı. Kök neden doğrulanmadı (muhtemelen bu GKE sürümü varsayılan L7 yolunu Gateway API'ye kaydırmış), ama daha fazla teşhis etmek bir teslim tarihine karşı zamana değmedi.
 
-Switched `terraform/k8s-gcp` to expose `frontend` and `backend` directly as `type: LoadBalancer` Services (`terraform/modules/mern-app` gained `create_ingress`, `frontend_service_type`, `backend_service_type` variables to support this without touching the local/minikube path, which keeps its working nginx Ingress unchanged). `LoadBalancer` Services are handled by the GCP cloud-controller-manager directly — core, well-tested Kubernetes cloud-provider integration, not dependent on whatever changed in the Ingress-GCE addon.
+`terraform/k8s-gcp`, `frontend` ve `backend`'i doğrudan `type: LoadBalancer` Service olarak açacak şekilde değiştirildi (`terraform/modules/mern-app`, bunu local/minikube yolunu değiştirmeden desteklemek için `create_ingress`, `frontend_service_type`, `backend_service_type` değişkenlerini kazandı — local yol çalışan nginx Ingress'ini değişmeden koruyor). `LoadBalancer` Service'ler doğrudan GCP cloud-controller-manager tarafından ele alınıyor — Ingress-GCE eklentisinde ne değiştiyse ona bağımlı olmayan, çekirdek ve iyi test edilmiş bir Kubernetes cloud-provider entegrasyonu.
 
-## Consequences
+## Sonuçlar
 
-- Two external IPs instead of one: frontend on `:3000`, backend on `:5050`. No more single-host path routing (`/api`, `/record`, `/healthcheck` on the same IP as `/`).
-- `scripts/smoke-test.sh` now accepts `<frontend-ip> <backend-ip>` for the cloud case (falls back to single-IP nginx-Ingress mode when called with zero or one argument, so the local/minikube path is unaffected).
-- Both LoadBalancer Services provision their own GCP Forwarding Rule + external IP — a small additional cost over a single shared Ingress IP. Acceptable for a short-lived, torn-down-between-sessions deployment.
-- If Gateway API turns out to be the actual reason classic Ingress didn't work, migrating to a `Gateway`+`HTTPRoute` would restore single-IP path routing — not attempted here due to time constraints.
+- Bir yerine iki external IP: frontend `:3000`'de, backend `:5050`'de. Tek host path routing (`/api`, `/record`, `/healthcheck` aynı IP'de `/` ile) artık yok.
+- `scripts/smoke-test.sh` artık bulut durumu için `<frontend-ip> <backend-ip>` alıyor (sıfır veya bir argümanla çağrıldığında tek-IP nginx-Ingress moduna düşer, local/minikube yolu etkilenmez).
+- Her iki LoadBalancer Service kendi GCP Forwarding Rule + external IP'sini provizyonluyor — paylaşılan tek bir Ingress IP'sine göre küçük bir ek maliyet. Seanslar arası yıkılan, kısa ömürlü bir dağıtım için kabul edilebilir.
+- Gateway API, klasik Ingress'in çalışmamasının gerçek nedeni çıkarsa, bir `Gateway`+`HTTPRoute`'a geçiş tek-IP path routing'i geri getirir — zaman kısıtı yüzünden burada denenmedi.

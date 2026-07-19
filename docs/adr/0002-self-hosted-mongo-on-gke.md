@@ -2,14 +2,14 @@
 status: accepted
 ---
 
-# Self-hosted MongoDB on GKE, not Atlas
+# Atlas yerine GKE üzerinde self-hosted MongoDB
 
-ADR-0001 chose MongoDB Atlas (M0 free tier) for the cloud path, reasoning that the app's `ATLAS_URI` env var name signaled the originally-intended architecture and that it removed a stateful workload from Autopilot. In practice, the only available Atlas organization had a stuck billing-delinquency flag that disabled its Public API (`PUBLIC_API_DISABLED_DELINQUENT_ORG`, HTTP 402) even with a $0 pending invoice — not resolvable from the UI in the few hours remaining before the submission deadline, and creating a fresh Atlas account/org mid-deploy added more external-dependency risk than it removed.
+ADR-0001, bulut yolu için MongoDB Atlas'ı (M0 ücretsiz tier) seçmişti; gerekçe uygulamanın `ATLAS_URI` env değişkeni adının orijinal amaçlanan mimariyi işaret etmesi ve Autopilot'tan stateful bir workload'ı kaldırmasıydı. Pratikte, kullanılabilir tek Atlas organizasyonu, $0 bekleyen fatura olsa bile Public API'sini devre dışı bırakan bir ödeme-gecikmesi bayrağıyla kilitliydi (`PUBLIC_API_DISABLED_DELINQUENT_ORG`, HTTP 402) — teslim tarihinden önce kalan birkaç saatte UI üzerinden çözülemedi, ve deploy ortasında yeni bir Atlas hesabı/organizasyonu oluşturmak, kaldırdığından daha fazla dış bağımlılık riski ekliyordu.
 
-We reverted to self-hosting MongoDB inside the GKE cluster (`terraform/k8s-gcp/mongo.tf`): same Deployment + PersistentVolumeClaim + Service shape as `terraform/local/mongo.tf`, using GKE's `standard-rwo` storage class instead of minikube's `standard`. This removes the `mongodbatlas` Terraform provider, the Atlas-related Secret Manager secret, and every Atlas-specific variable — one less external account and API dependency in the deploy path.
+MongoDB'yi GKE kümesi içinde self-host etmeye geri döndük (`terraform/k8s-gcp/mongo.tf`): `terraform/local/mongo.tf` ile aynı Deployment + PersistentVolumeClaim + Service şekli, minikube'nin `standard` storage class'ı yerine GKE'nin `standard-rwo`'su ile. Bu, `mongodbatlas` Terraform provider'ını, Atlas ile ilgili Secret Manager secret'ını, ve her Atlas-özel değişkeni kaldırıyor — deploy yolunda bir dış hesap ve API bağımlılığı daha az.
 
-## Consequences
+## Sonuçlar
 
-- The cluster is no longer fully stateless; one Mongo pod carries a PVC. Acceptable trade-off given GKE Autopilot still bills the same either way per-pod, and deletion between sessions still stops billing (PVC/PersistentDisk cost is minor and also destroyed on `terraform destroy`).
-- `mongo_uri` for the cloud path is now a plain `mongodb://mongo:27017` string (not a secret — it's just an in-cluster DNS name), so it's passed directly to the module rather than fetched from Secret Manager. Secret Manager now only holds the webhook URL.
-- If Atlas is revisited later (e.g. a clean org becomes available), reintroducing it means restoring `atlas.tf`, the `mongodbatlas` provider block, and the Atlas Secret Manager wiring removed here — see the git history around this ADR for the removed shape.
+- Küme artık tamamen stateless değil; bir Mongo pod'u bir PVC taşıyor. Kabul edilebilir bir trade-off, çünkü GKE Autopilot her halükârda pod başına aynı şekilde faturalandırıyor, ve seanslar arası silme faturalandırmayı hâlâ durduruyor (PVC/PersistentDisk maliyeti küçük ve `terraform destroy`'da da yok ediliyor).
+- Bulut yolu için `mongo_uri` artık düz bir `mongodb://mongo:27017` string'i (bir secret değil — sadece küme içi bir DNS adı), bu yüzden Secret Manager'dan çekilmek yerine doğrudan modüle geçiliyor. Secret Manager şimdi sadece webhook URL'ini tutuyor.
+- Atlas ileride yeniden ele alınırsa (örn. temiz bir organizasyon kullanılabilir olursa), yeniden getirmek `atlas.tf`'i, `mongodbatlas` provider bloğunu, ve burada kaldırılan Atlas Secret Manager bağlantısını geri getirmek anlamına gelir — kaldırılan şekil için bu ADR çevresindeki git geçmişine bakın.

@@ -1,48 +1,48 @@
 # Baykar Case File
 
-Portfolio exercise deploying a MERN CRUD app and a Python ETL script to Kubernetes, first locally (minikube) then to GCP, with CI/CD. This glossary resolves terms used across both phases' plans and Terraform layout.
+Bir MERN CRUD uygulaması ve bir Python ETL scriptini önce yerel olarak (minikube), sonra GCP'ye, CI/CD ile Kubernetes'e dağıtan portfolio çalışması. Bu glossary, her iki faz'ın planları ve Terraform yapısı boyunca kullanılan terimleri çözer.
 
-## Language
+## Terimler
 
-**Phase**:
-A scoped slice of the case brief's requirements, executed and verified independently. Phase 1 = local minikube deployment. Phase 2 = cloud (GCP) + CI/CD.
-_Avoid_: Milestone, sprint
+**Faz (Phase)**:
+Case brief'inin gereksinimlerinin, bağımsız olarak yürütülüp doğrulanan kapsamlı bir dilimi. Faz 1 = yerel minikube dağıtımı. Faz 2 = bulut (GCP) + CI/CD.
+_Kaçın_: Milestone, sprint
 
 **local path** / `terraform/local/`:
-The minikube-targeted Terraform root config: self-hosted Mongo, `imagePullPolicy: Never`, nginx Ingress. Unchanged by Phase 2.
-_Avoid_: "the original terraform folder"
+minikube'u hedefleyen Terraform kök konfigürasyonu: self-hosted Mongo, `imagePullPolicy: Never`, nginx Ingress. Faz 2'den değişmedi.
+_Kaçın_: "orijinal terraform klasörü"
 
 **cloud path**:
-The GCP-targeted Terraform roots (`infra-gcp` + `k8s-gcp`) plus the GitHub Actions workflows that drive them. Mongo is self-hosted on GKE (see [[0002-self-hosted-mongo-on-gke]]) — Atlas was tried first and abandoned after a stuck billing block.
-_Avoid_: "the GKE stuff"
+GCP'yi hedefleyen Terraform kökleri (`infra-gcp` + `k8s-gcp`) ve onları çalıştıran GitHub Actions workflow'ları. Mongo, GKE üzerinde self-hosted (bkz. [[0002-self-hosted-mongo-on-gke]]) — Atlas önce denendi, kilitli bir faturalandırma bloğu sonrası bırakıldı.
+_Kaçın_: "GKE işleri"
 
 **`modules/mern-app`**:
-The shared Terraform module defining Backend/Frontend Deployment+Service, Ingress, ETL CronJob, and HPA. Both the local path and the cloud path call it with different inputs (image refs, pull policy, ingress class, secret values) so the two paths can't silently drift apart.
-_Avoid_: "the terraform module" (there's only one, but be precise anyway)
+Backend/Frontend Deployment+Service, Ingress, ETL CronJob ve HPA'yı tanımlayan paylaşılan Terraform modülü. Hem local path hem cloud path onu farklı girdilerle (imaj referansları, pull policy, ingress class, secret değerleri) çağırır, böylece iki yol sessizce birbirinden ayrışamaz.
+_Kaçın_: "terraform modülü" (yalnızca bir tane var, ama yine de kesin olun)
 
 **`infra-gcp`**:
-Terraform root that provisions cloud infrastructure that rarely changes: GKE Autopilot cluster, Artifact Registry, Workload Identity Federation, GCP Secret Manager secret (webhook URL). Applied manually, infrequently.
-_Avoid_: "the GCP terraform"
+Nadiren değişen bulut altyapısını provizyonlayan Terraform kökü: GKE Autopilot kümesi, Artifact Registry, Workload Identity Federation, GCP Secret Manager secret'ı (webhook URL). Manuel olarak, seyrek uygulanır.
+_Kaçın_: "GCP terraform'u"
 
 **`k8s-gcp`**:
-Terraform root that provisions the actual app workloads on GKE by calling `modules/mern-app`. Applied by `deploy.yml` on every manual trigger. Depends on `infra-gcp` having already been applied once (reads its outputs as plain variables, not via `terraform_remote_state` — see [[0001-phase2-cloud-architecture]]).
-_Avoid_: confusing this with `infra-gcp` — one is infrequent/manual, the other is the recurring deploy target
+`modules/mern-app`'i çağırarak GKE üzerindeki gerçek uygulama workload'larını provizyonlayan Terraform kökü. Her manuel tetiklemede `deploy.yml` tarafından uygulanır. `infra-gcp`'nin en az bir kez uygulanmış olmasına bağımlıdır (çıktılarını `terraform_remote_state` üzerinden değil, düz değişkenler olarak okur — bkz. [[0001-phase2-cloud-architecture]]).
+_Kaçın_: bunu `infra-gcp` ile karıştırmak — biri seyrek/manuel, diğeri tekrarlayan deploy hedefi
 
-**deploy trigger**:
-The event that causes `deploy.yml` (the actual `terraform apply` of `k8s-gcp`) to run. Resolved as **manual** (`workflow_dispatch`) — distinct from the **build trigger** for `ci.yml`, which is automatic on every push to `main`.
-_Avoid_: using "CI/CD trigger" for both — they're different events on purpose
+**deploy tetikleyicisi**:
+`deploy.yml`'in (yani `k8s-gcp`'nin gerçek `terraform apply`'ının) çalışmasına sebep olan olay. **Manuel** (`workflow_dispatch`) olarak çözüldü — `ci.yml`'in **build tetikleyicisi**'nden ayrı, o `main`'e her push'ta otomatik.
+_Kaçın_: ikisi için de "CI/CD tetikleyicisi" kullanmak — bunlar kasıtlı olarak farklı olaylar
 
-## Relationships
+## İlişkiler
 
-- A **Phase** has a **plan** in `_plans/`, locked via a grilling session, and a **Verification Checklist** in `CLAUDE.md`/`README.md`
-- The **cloud path** and the **local path** both depend on `modules/mern-app`, but never on each other
-- `k8s-gcp` depends on `infra-gcp`'s outputs (Artifact Registry URL, Secret Manager secret IDs, GKE cluster name/location), copied manually into tfvars/GitHub Actions vars, not read via shared Terraform state
+- Bir **Faz**'ın `_plans/` içinde bir **plan**'ı vardır, bir grilling session ile kilitlenir, ve `CLAUDE.md`/`README.md`'de bir **Doğrulama Checklist'i** vardır
+- **cloud path** ve **local path** ikisi de `modules/mern-app`'e bağımlıdır, ama birbirlerine hiç bağımlı değildir
+- `k8s-gcp`, `infra-gcp`'nin çıktılarına bağımlıdır (Artifact Registry URL'i, Secret Manager secret ID'leri, GKE cluster adı/konumu), paylaşılan Terraform state üzerinden okunmaz, tfvars/GitHub Actions değişkenlerine manuel olarak kopyalanır
 
-## Example dialogue
+## Örnek diyalog
 
-> **Dev:** "Should `deploy.yml` run on every push, like `ci.yml` does?"
-> **Domain expert:** "No — the **build trigger** is automatic, the **deploy trigger** is manual. GKE bills continuously; we don't want a cloud deploy on every commit."
+> **Geliştirici:** "`deploy.yml`, `ci.yml` gibi her push'ta çalışmalı mı?"
+> **Domain uzmanı:** "Hayır — **build tetikleyicisi** otomatik, **deploy tetikleyicisi** manuel. GKE sürekli faturalandırıyor; her commit'te bir bulut deploy'u istemiyoruz."
 
-## Flagged ambiguities
+## İşaretlenen belirsizlikler
 
-- "the plan" was ambiguous between plan-mode's scratch file and the checked-in `_plans/` copy — resolved: `_plans/` is canonical (see `CLAUDE.md` → Planning & Documentation).
+- "the plan" plan-mode'un scratch dosyası ile checked-in `_plans/` kopyası arasında belirsizdi — çözüldü: `_plans/` kanonik olan (bkz. `CLAUDE.md` → Planning & Documentation).
